@@ -22,6 +22,9 @@
     .stat { border: 1px solid #23414a; border-radius: 12px; background: #10212b; padding: 12px 14px; min-height: 68px; }
     .stat label { display: block; color: #8ca7b2; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
     .stat strong { display: block; font-size: 20px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .stat.score { border-color: #3c806f; background: #103129; }
+    .stat.score strong { color: #82e9b5; }
+    .score-note { color: #9ebbc0; font-size: 12px; margin: -4px 2px 14px; }
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: stretch; }
     .panel { border: 1px solid #23414a; border-radius: 15px; background: #0e1c27; overflow: hidden; }
     .map-panel { min-height: 640px; display: flex; flex-direction: column; }
@@ -40,6 +43,8 @@
     .mouse-list { display: grid; gap: 8px; }
     .enemy-list { max-height: 230px; overflow: auto; }
     .mouse-card { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 9px; padding: 9px; border: 1px solid #25424c; border-radius: 9px; background: #142a34; }
+    button.mouse-card { width: 100%; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+    .mouse-card.selected { border-color: #72dfc4; background: #1b4246; box-shadow: 0 0 0 1px #72dfc450; }
     .mouse-badge { width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; font-weight: 750; color: #05111c; font-size: 12px; }
     .mouse-card b { font-size: 12px; }
     .mouse-card small { display: block; color: #8fa9b3; font-size: 11px; margin-top: 3px; }
@@ -70,7 +75,11 @@
       <div class="stat"><label>Видно врагов</label><strong id="enemyCount">—</strong></div>
       <div class="stat"><label>Монеты / сыр</label><strong id="loot">—</strong></div>
       <div class="stat"><label>Ответ сервера</label><strong id="latency">—</strong></div>
+      <div class="stat score"><label>Очки за монеты в карманах</label><strong id="carriedPoints">—</strong></div>
+      <div class="stat"><label>Монеты у мышей</label><strong id="carriedCoins">—</strong></div>
+      <div class="stat"><label>Зачисленный счёт раунда</label><strong id="serverScore">—</strong></div>
     </div>
+    <p id="scoreNote" class="score-note">Каждая сданная в центре монета даёт 15 очков. Монеты в карманах ещё не зачислены.</p>
     <div class="layout">
       <section class="panel map-panel">
         <div class="panel-head"><h2>Лабиринт <span id="hover" style="font-weight:400;color:#8ca9b3;margin-left:10px"></span></h2><div class="controls"><button id="zoomOut" title="Уменьшить">−</button><button id="zoomIn" title="Увеличить">+</button><button id="fit">Вся область</button><button id="follow">К отряду</button></div></div>

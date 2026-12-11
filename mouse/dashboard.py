@@ -36,6 +36,7 @@ class ArenaStore:
         self.error = None
         self.source = "waiting"
         self.samples = 0
+        self.server_score = None
 
     def apply(self, arena: dict, latency_ms: float | None = None, source: str = "live"):
         if not isinstance(arena, dict):
@@ -51,6 +52,7 @@ class ArenaStore:
                 self.trails.clear()
                 self.enemy_memory.clear()
                 self.samples = 0
+                self.server_score = None
             self.round_id, self.turn = round_id, turn
             for position in arena.get("cells") or []:
                 if len(position) >= 2:
@@ -78,6 +80,8 @@ class ArenaStore:
                     self.enemy_memory[mouse["id"]] = {"mouse": mouse, "lastSeenTurn": turn}
             self.items = {name: arena.get(name) or [] for name in COLLECTIONS}
             self.moves = arena.get("moves") or []
+            if isinstance(arena.get("score"), (int, float)) and not isinstance(arena["score"], bool):
+                self.server_score = arena["score"]
             self.next_turn_in = arena.get("nextTurnIn")
             self.updated_at = datetime.now(timezone.utc).isoformat()
             self.latency_ms = latency_ms
@@ -91,6 +95,10 @@ class ArenaStore:
 
     def view(self):
         with self.lock:
+            carried_coins = sum(max(0, (mouse.get("pocket") or {}).get("coins", 0) or 0)
+                                for mouse in self.mice)
+            visible_coins = sum(max(0, entry[2] if len(entry) > 2 else 1)
+                                for entry in self.items["coins"])
             visible_ids = {mouse.get("id") for mouse in self.enemy}
             ghosts = [dict(record, id=mouse_id) for mouse_id, record in self.enemy_memory.items()
                       if mouse_id not in visible_ids]
@@ -103,6 +111,8 @@ class ArenaStore:
                 "error": self.error,
                 "source": self.source,
                 "samples": self.samples,
+                "score": {"server": self.server_score, "carriedCoins": carried_coins,
+                          "carriedPoints": carried_coins * 15, "visibleCoins": visible_coins},
                 "knownCells": [[x, y, seen] for (x, y), seen in self.known_cells.items()],
                 "knownWalls": [[x, y, seen] for (x, y), seen in self.known_walls.items()],
                 "mice": self.mice,

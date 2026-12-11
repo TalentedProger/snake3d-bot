@@ -95,6 +95,21 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(1, len(store.view()["trails"]["mine"]))
         self.assertEqual([], store.view()["enemyGhosts"])
 
+    def test_score_distinguishes_carried_value_from_server_total(self):
+        store = ArenaStore()
+        first = arena("round-1", 1)
+        first["mice"][0]["pocket"] = {"coins": 3}
+        first["coins"] = [[12, 12, 4], [13, 12, 1]]
+        store.apply(first)
+        self.assertEqual({"server": None, "carriedCoins": 3, "carriedPoints": 45,
+                          "visibleCoins": 5}, store.view()["score"])
+        second = arena("round-1", 2)
+        second["score"] = 31
+        store.apply(second)
+        self.assertEqual(31, store.view()["score"]["server"])
+        store.apply(arena("round-2", 0))
+        self.assertIsNone(store.view()["score"]["server"])
+
     def test_local_api_serves_state_without_exposing_files(self):
         store = ArenaStore()
         store.apply(arena("round-1", 1), source="snapshot")

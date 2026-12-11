@@ -9,6 +9,7 @@ let scheduled = false;
 let dragging = null;
 let lastPositions = new Map();
 let animations = new Map();
+let selectedMouseId = null;
 
 function node(id) { return document.getElementById(id); }
 function key(position) { return `${position[0]},${position[1]}`; }
@@ -26,22 +27,38 @@ function bounds() {
 function fit() {
   const b = bounds();
   if (!b) return;
+  selectedMouseId = null;
   const rect = canvas.getBoundingClientRect();
   view.cx = (b.minX + b.maxX) / 2;
   view.cy = (b.minY + b.maxY) / 2;
-  view.scale = Math.max(7, Math.min(64, (rect.width - 60) / (b.maxX - b.minX + 2),
+  view.scale = Math.max(0.5, Math.min(64, (rect.width - 60) / (b.maxX - b.minX + 2),
     (rect.height - 60) / (b.maxY - b.minY + 2)));
   view.panX = 0;
   view.panY = 0;
   invalidate();
+  updateUI();
 }
 function followSquad() {
+  selectedMouseId = null;
   const mice = (state?.mice || []).filter(m => validPosition(m.position));
   if (!mice.length) return;
   view.cx = mice.reduce((sum, m) => sum + m.position[0], 0) / mice.length;
   view.cy = mice.reduce((sum, m) => sum + m.position[1], 0) / mice.length;
   view.panX = 0;
   view.panY = 0;
+  invalidate();
+  updateUI();
+}
+function focusMouse(mouseId) {
+  const mouse = (state?.mice || []).find(m => m.id === mouseId);
+  if (!mouse || !validPosition(mouse.position)) return;
+  selectedMouseId = mouseId;
+  view.cx = mouse.position[0];
+  view.cy = mouse.position[1];
+  view.panX = 0;
+  view.panY = 0;
+  view.scale = Math.max(48, view.scale);
+  updateUI();
   invalidate();
 }
 function screen(x, y, width, height) {
@@ -68,6 +85,10 @@ function tile(position, fill, width, height, border = "#ffffff12") {
   const s = view.scale;
   if (x + s / 2 < 0 || y + s / 2 < 0 || x - s / 2 > width || y - s / 2 > height) return;
   ctx.fillStyle = fill;
+  if (s < 3) {
+    ctx.fillRect(x - Math.max(1, s) / 2, y - Math.max(1, s) / 2, Math.max(1, s), Math.max(1, s));
+    return;
+  }
   ctx.fillRect(x - s / 2 + 1, y - s / 2 + 1, s - 2, s - 2);
   ctx.strokeStyle = border;
   ctx.lineWidth = 1;
@@ -168,6 +189,9 @@ function paint() {
     if (!validPosition(mouse.position)) return;
     const position = animatedPosition(mouse);
     const color = colors[index % colors.length];
+    if (mouse.id === selectedMouseId) {
+      circle(position, Math.max(17, view.scale * .48), "#72dfc422", width, height, "#9affdd");
+    }
     circle(position, Math.max(8, view.scale * .28), color, width, height, "#edfaff");
     label(position, String(index + 1), "#071926", width, height, Math.max(11, view.scale * .32));
     drawFacing(position, mouse.facing, "#f9ffff", width, height);
@@ -175,7 +199,11 @@ function paint() {
   if (animations.size) invalidate();
 }
 function mouseCard(mouse, index) {
-  const card = document.createElement("div"); card.className = "mouse-card";
+  const card = document.createElement("button"); card.type = "button";
+  card.className = "mouse-card";
+  card.classList.toggle("selected", mouse.id === selectedMouseId);
+  card.title = "Показать мышь на карте";
+  card.addEventListener("click", () => focusMouse(mouse.id));
   const badge = document.createElement("div"); badge.className = "mouse-badge";
   badge.style.background = colors[index % colors.length]; badge.textContent = String(index + 1);
   const center = document.createElement("div");
@@ -184,7 +212,7 @@ function mouseCard(mouse, index) {
   center.append(name, position);
   const right = document.createElement("div"); right.className = "right";
   right.textContent = `♥ ${mouse.hp ?? "—"}`;
-  const pocket = document.createElement("small"); pocket.textContent = `◉ ${mouse.pocket?.coins ?? 0}  ◆ ${mouse.pocket?.cheese ?? 0}`;
+  const pocket = document.createElement("small"); pocket.textContent = `◉ ${mouse.pocket?.coins ?? 0} → ${(mouse.pocket?.coins ?? 0) * 15} оч.  ◆ ${mouse.pocket?.cheese ?? 0}`;
   right.append(pocket);
   card.append(badge, center, right);
   return card;
@@ -214,6 +242,14 @@ function updateUI() {
   node("explored").textContent = (state.knownCells?.length || 0) + (state.knownWalls?.length || 0);
   node("enemyCount").textContent = state.enemy?.length || 0;
   node("loot").textContent = `${state.coins?.length || 0} / ${state.cheese?.length || 0}`;
+  const carriedCoins = state.score?.carriedCoins ?? (state.mice || []).reduce(
+    (total, mouse) => total + (mouse.pocket?.coins || 0), 0);
+  node("carriedCoins").textContent = carriedCoins;
+  node("carriedPoints").textContent = `+${state.score?.carriedPoints ?? carriedCoins * 15}`;
+  node("serverScore").textContent = state.score?.server ?? "нет в API";
+  node("scoreNote").textContent = state.score?.server == null
+    ? "Монеты в карманах ещё не зачислены: каждая даст 15 очков только после эвакуации. Сервер не передаёт общий счёт в ответе арены; также влияют эвакуации, убийства и штрафы."
+    : "Монеты в карманах ещё не зачислены: каждая даст 15 очков только после эвакуации. Показан счёт, переданный сервером.";
   node("latency").textContent = Number.isFinite(state.latencyMs) ? `${Math.round(state.latencyMs)} мс` : "—";
   node("squadCount").textContent = `${state.mice?.length || 0} / 5`;
   const mice = node("mice"); mice.replaceChildren(...(state.mice || []).map(mouseCard));
@@ -262,6 +298,15 @@ async function refresh() {
     }
     state = next;
     if (first) fit();
+    if (selectedMouseId) {
+      const selected = (state.mice || []).find(mouse => mouse.id === selectedMouseId);
+      if (selected && validPosition(selected.position)) {
+        view.cx = selected.position[0]; view.cy = selected.position[1];
+        view.panX = 0; view.panY = 0;
+      } else {
+        selectedMouseId = null;
+      }
+    }
     updateUI(); invalidate();
   } catch (error) {
     const status = node("status"); status.className = "status error";
