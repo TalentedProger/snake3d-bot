@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake3D · Поле команды</title>
+<style>
+:root{color-scheme:dark;--ink:#bfceca;--muted:#99aca6;--line:#324340;--green:#66aa8f}
+*{box-sizing:border-box}body{margin:0;background:#101b20;color:var(--ink);font:16px Inter,Arial,sans-serif}
+main{max-width:1450px;margin:auto;padding:24px clamp(14px,4vw,56px)}header,.panel-head,.legend,.bar,.zoom,.title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.panel-head{justify-content:space-between}header{padding-bottom:18px;border-bottom:1px solid #35464a;color:#c4cfc8}header #status{color:#bdcdc7}header .brand{color:#81d9aa}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.055em}h2{font-size:20px;letter-spacing:-.035em}
+.brand{font-size:24px;color:var(--green)}#status,.meta,small,summary{font-size:13px;color:var(--muted)}
+#summary{display:grid;grid-template-columns:1.55fr repeat(3,1fr);margin:18px 0;gap:10px}
+.stat,aside,section{background:#172320;border:1px solid var(--line);border-radius:16px}
+.stat{padding:14px 18px;display:grid;align-content:center;gap:4px}.stat strong{font:600 clamp(21px,3vw,35px) 'Courier New',monospace;letter-spacing:-.06em}.stat small{font-size:12px}
+.stat:first-child{background:#1a342b;color:#b3c9bf}.stat:first-child small{color:#a5c1af}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,26%);gap:16px;align-items:start}
+section{overflow:hidden}.panel-head,.bar,.legend{padding:12px 16px}.bar{border-top:1px solid var(--line);gap:8px;justify-content:space-between}
+button,select{font:inherit;font-size:14px;color:var(--ink);background:#1d2c28;border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer}
+button:hover,select:hover{border-color:var(--green)}:focus-visible{outline:3px solid #5cc69d;outline-offset:2px}
+#team button{display:grid;width:100%;text-align:left;margin:10px 0;padding:13px;gap:6px}
+#team button[aria-pressed=true]{background:#203a30;border-color:#42a375}
+#team b{font-size:16px}#team small,.meta{font-variant-numeric:tabular-nums}aside{padding:18px}details{border-top:1px solid var(--line);padding-top:12px;margin-top:16px}summary{cursor:pointer}#rivals{padding-top:10px}
+.stage{background:radial-gradient(ellipse at 45% 45%,#193846,#0a1c26);display:grid;justify-items:center}
+canvas{display:block;width:min(100%,78vh);height:auto;max-width:100%}.legend{gap:12px;font-size:12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:4px;margin-right:5px;border:1px solid #0003}
+.zoom{gap:4px}.zoom output{min-width:4ch;text-align:center}.hint{padding:0 16px 14px}label{font-size:13px}input{accent-color:var(--green);width:80px}
+.telemetry{margin-top:16px;padding:18px}.telemetry .panel-head{padding:0 0 16px;align-items:flex-start}
+.telemetry-intro{max-width:680px;color:var(--muted);font-size:13px;line-height:1.5;margin-top:6px}
+.telemetry-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.telemetry-meta a{color:#8edab5;text-decoration:none}.telemetry-meta a:hover{text-decoration:underline}
+#telemetryStatus{color:var(--muted)}.telemetry-summary{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.jump-telemetry{color:#8edab5;text-decoration:none;border:1px solid #3c7259;border-radius:8px;padding:8px 11px;font-size:13px;font-weight:600}
+.jump-telemetry:hover{background:#1e3b2e}.telemetry{scroll-margin-top:16px}
+.telemetry-summary .stat{min-width:0;padding:12px}.telemetry-summary .stat:first-child{background:#1a342b}
+.telemetry-summary .stat strong{font-size:clamp(17px,2vw,24px);overflow-wrap:anywhere}
+.chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chart-card{background:#10201e;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.chart-card h3{margin:0 0 4px;font-size:15px}.chart-note{color:var(--muted);font-size:12px;min-height:18px}
+.chart-card canvas{width:100%;height:230px;max-width:none}.series-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.series-legend i{display:inline-block;width:10px;height:3px;vertical-align:middle;margin-right:5px;border-radius:4px}
+.telemetry-table-wrap{overflow:auto;margin-top:16px;border:1px solid var(--line);border-radius:12px}
+.telemetry table{border-collapse:collapse;min-width:1120px;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.telemetry th,.telemetry td{text-align:left;padding:9px 10px;border-bottom:1px solid #293d39;vertical-align:top;white-space:nowrap}
+.telemetry th{background:#20332d;color:#b8d5c7;position:sticky;top:0}.telemetry tr:last-child td{border-bottom:0}
+.telemetry td.long{white-space:normal;min-width:180px}.good{color:#83ddb1}.bad{color:#ff9b94}.warn{color:#e9c47b}
+.telemetry-guide{margin-top:16px;padding-top:14px}.telemetry-guide ul{padding-left:20px;margin:10px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
+.third-panel{margin-top:16px;padding:16px;background:#10201e}.third-panel h3{margin:0 0 6px;font-size:17px;color:#a8e8c9}.third-panel .telemetry-summary{margin:14px 0}.third-panel canvas{width:100%;height:230px;max-width:none}
+@media(max-width:760px){.layout{grid-template-columns:1fr}#summary{grid-template-columns:repeat(2,1fr)}.stat{padding:10px}.panel-head,.bar{padding:10px}main{padding-top:15px}}
+@media(max-width:1100px){.telemetry-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.chart-grid{grid-template-columns:1fr}.telemetry-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry{padding:12px}}
+</style>
+<main><header><div class="title"><span class="brand" aria-hidden="true">⌁</span><h1>Snake3D / Арена</h1></div><a id="telemetryQuick" class="jump-telemetry" href="#telemetry">Графики и журнал ↓</a><span id="status" role="status">Загрузка поля</span></header>
+<div id="summary"></div>
+<div class="layout"><section><div class="panel-head"><h2>Игровое поле</h2><span class="meta" id="score"></span>
+<button id="pause" aria-pressed="false">Заморозить вид</button></div>
+<div class="stage"><canvas id="map" width="800" height="640" aria-label="Поле Snake3D"></canvas></div>
+<div class="bar"><label>Вид <select id="mode"><option value="3d">Объём · 3D</option><option value="all">Вид сверху</option><option value="layer">Срез по Z</option></select></label>
+<label id="layerControl" hidden>Слой Z <input id="z" type="range" min="0" value="0"><output id="level">0</output></label>
+<label>Камера <select id="camera"><option value="">Вся карта</option></select></label>
+<div class="zoom" role="group" aria-label="Масштаб карты"><button id="minus" aria-label="Отдалить">−</button><output id="zoomValue">1×</output><button id="plus" aria-label="Приблизить">+</button><button id="reset">Вся арена</button></div></div>
+<div class="legend" id="legend"></div><p class="hint"><small id="orbitHelp"></small></p></section>
+<aside><h2>Ваши змейки</h2><div id="team"></div><details><summary>Длины видимых соперников</summary><p id="rivals"></p></details></aside></div>
+<section id="telemetry" class="telemetry" aria-labelledby="telemetryTitle">
+  <div class="panel-head"><div><h2 id="telemetryTitle">Телеметрия бота</h2><p class="telemetry-intro">Последние 300 наблюдённых тиков. Графики показывают текущий раунд; полный журнал хранится отдельно.</p></div>
+    <div class="telemetry-meta"><span id="telemetryStatus" role="status">Ожидание журнала…</span><a href="telemetry.jsonl" download>Скачать JSONL</a></div></div>
+  <div id="telemetrySummary" class="telemetry-summary" aria-label="Сводка работы бота"></div>
+  <div class="chart-grid">
+    <div class="chart-card"><h3>Очки команды</h3><p class="chart-note">Красная отметка — смерть, жёлтая — пропущенное наблюдение.</p><canvas id="scoreChart" aria-label="График очков по ходам"></canvas><div class="series-legend"><span><i style="background:#64dba5"></i>Очки</span><span><i style="background:#ff8984"></i>Смерть</span><span><i style="background:#e8c278"></i>Пропуск</span></div></div>
+    <div class="chart-card"><h3>Время и запас до конца тика</h3><p class="chart-note">Миллисекунды; запас измерен перед отправкой команды.</p><canvas id="timingChart" aria-label="График длительности запросов, расчёта и запаса времени"></canvas><div class="series-legend"><span><i style="background:#7eb9f0"></i>Получение</span><span><i style="background:#d3a6ee"></i>Расчёт</span><span><i style="background:#f2b477"></i>Отправка</span><span><i style="background:#64dba5"></i>Запас</span></div></div>
+  </div>
+  <section class="third-panel" aria-labelledby="thirdTitle"><h3 id="thirdTitle">Змейка №3 · отдельная стратегия</h3><p id="thirdStatus" class="telemetry-intro">Данные появятся после запуска новой версии.</p><div id="thirdSummary" class="telemetry-summary" aria-label="Результаты третьей змейки"></div><canvas id="thirdChart" aria-label="Подтверждённые очки третьей змейки по ходам"></canvas><p class="chart-note">График показывает только очки, которые удалось однозначно приписать третьей змейке. Одновременный сбор несколькими змейками может остаться вне графика.</p></section>
+  <div class="telemetry-table-wrap"><table><thead><tr><th>Ход</th><th>Очки / Δ</th><th>Змейки / потери</th><th>Получение</th><th>Расчёт</th><th>Отправка</th><th>Запас</th><th>Команда</th><th>Статус и ошибки</th></tr></thead><tbody id="telemetryRows"><tr><td colspan="9">Запустите бота, чтобы увидеть записи.</td></tr></tbody></table></div>
+  <details class="telemetry-guide"><summary>Как читать эти показатели</summary><ul>
+    <li>Запас ниже 150 мс означает риск опоздать к концу тика. Отрицательный запас — расчёт завершился после оценочного дедлайна.</li>
+    <li>«Пропуск» означает, что между двумя полученными состояниями прошёл один или несколько ходов; это ещё не доказывает потерю команды.</li>
+    <li>«Принята в тике» означает ответ сервера без ошибки до окончания тика; результат движения виден в следующем состоянии.</li>
+    <li>«Быстрый ход» означает, что полный поиск упёрся в дедлайн и бот использовал заранее подготовленную команду.</li>
+    <li>Отрицательное Δ рядом с ростом счётчика потерь обычно означает штраф за гибель змейки. Сравнивайте его с выигрышем от сбора.</li>
+  </ul></details>
+</section></main>
+<script>
+const el=id=>document.getElementById(id);
+const canvas=el('map'), ctx=canvas.getContext('2d');
+const colors=['#54717b','#60e4ac','#f588ab','#ff9747','#ffe465','#bd93ed'];
+const labels=['Препятствие','Свои','Соперники','Обычный','Золотой','Сомнительный'];
+labels.forEach((s,i)=>{const item=document.createElement('span'), dot=document.createElement('i');
+  dot.style.background=colors[i];item.append(dot,s);el('legend').append(item)});
+let state, lastChange=0, signature='';
+let paused=false;
+el('pause').onclick=()=>{
+  paused=!paused;
+  el('pause').textContent=paused?'Продолжить просмотр':'Заморозить вид';
+  el('pause').setAttribute('aria-pressed',String(paused));
+  el('status').textContent=paused?'Просмотр на паузе':'Обновление…';
+};
+let yaw=.65, pitch=.48, zoom=1, drag=null, frame=0;
+let pan=[0,0], cellScale=1;
+function setZoom(value){
+  zoom=Math.max(.5,Math.min(8,value));el('zoomValue').value=Number(zoom.toFixed(2))+'×';redraw();
+}
+el('plus').onclick=()=>setZoom(zoom*1.35);
+el('minus').onclick=()=>setZoom(zoom/1.35);
+el('reset').onclick=()=>{
+  pan=[0,0];yaw=.65;pitch=.48;el('camera').value='';setZoom(1);
+};
+function labelAt(text,x,y){
+  ctx.font='bold 13px sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#102029';
+  ctx.strokeText(text,x,y);ctx.fillStyle='#b5c9c0';ctx.fillText(text,x,y);
+}
+function redraw(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()});
+}
+canvas.onpointerdown=e=>{
+  if(drag)return;
+  canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+};
+canvas.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(el('mode').value==='3d'){
+    yaw+=(e.clientX-drag.x)*.009;
+    pitch=Math.max(-1.45,Math.min(1.45,pitch+(e.clientY-drag.y)*.009));
+  }else if(!el('camera').value){
+    const ratio=canvas.width/canvas.clientWidth/cellScale;
+    pan[0]-=(e.clientX-drag.x)*ratio;pan[1]-=(e.clientY-drag.y)*ratio;
+  }
+  drag.x=e.clientX;drag.y=e.clientY;redraw();
+};
+canvas.onlostpointercapture=()=>{drag=null};
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();setZoom(zoom*Math.exp(-.001*e.deltaY));
+},{passive:false});
+function drawVolume(head){
+  canvas.height=640;
+  const size=state.mapSize, center=head||size.map(v=>(v-1)/2);
+  const scale=zoom*590/(head?54:Math.hypot(...size));
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  function project(c){
+    const x=c[0]-center[0],y=c[1]-center[1],z=c[2]-center[2];
+    const away=x*sy+y*cy;
+    return [400+scale*(x*cy-y*sy),320-scale*(away*sp+z*cp),z*sp-away*cp];
+  }
+  function line(a,b){
+    const p=project(a),q=project(b);
+    ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+  }
+  ctx.strokeStyle='#39525a';
+  for(let x=0;x<size[0];x+=10)line([x,0,0],[x,size[1]-1,0]);
+  for(let y=0;y<size[1];y+=10)line([0,y,0],[size[0]-1,y,0]);
+  for(let i=0;i<8;i++){
+    const corner=size.map((v,k)=>(i&(1<<k))?v-.5:-.5);
+    for(let k=0;k<3;k++)if(!(i&(1<<k))){
+      const end=corner.slice();end[k]=size[k]-.5;line(corner,end);
+    }
+  }
+  const points=[];
+  function add(c,color,type){
+    if(head&&c.some((v,i)=>Math.abs(v-head[i])>22))return;
+    const [x,y,depth]=project(c);
+    if(x>=-12&&x<=812&&y>=-12&&y<=652)points.push({x,y,depth,color,type});
+  }
+  for(const c of state.fences)add(c,colors[0],'wall');
+  for(const f of state.food)add(f.c,colors[3+(f.type||0)],'food');
+  for(const [list,color] of [[state.enemies,colors[2]],[state.snakes,colors[1]]]){
+    for(const s of list)if(s.status==='alive')s.geometry.forEach((c,i)=>add(c,color,i?'body':'head'));
+  }
+  points.sort((a,b)=>a.depth-b.depth);
+  for(const p of points){
+    ctx.fillStyle=p.color;
+    if(p.type==='wall'){
+      const side=Math.max(1.2,scale*.86);ctx.fillRect(p.x-side/2,p.y-side/2,side,side);
+    }else{
+      const r=Math.max(p.type==='head'?3:2,scale*.42);
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
+      if(p.type==='head'){ctx.strokeStyle='#b3c9bf';ctx.stroke()}
+    }
+  }
+  // Координатная тройка вращается вместе с полем, её начало всегда видно.
+  const axisLength=Math.max(1,Math.round(45/scale));
+  for(let k=0;k<3;k++){
+    const end=center.slice();end[k]+=axisLength;
+    const [x,y]=project(end), dx=x-400,dy=y-320;
+    ctx.beginPath();ctx.strokeStyle=['#b8e3ff','#98e9bc','#f7bd83'][k];ctx.lineWidth=2;
+    ctx.moveTo(70,80);ctx.lineTo(70+dx,80+dy);ctx.stroke();labelAt('XYZ'[k],70+dx,80+dy);
+  }
+  labelAt('Центр XYZ  '+center.map(Math.round).join(', '),12,canvas.height-12);
+  state.snakes.forEach((s,i)=>{
+    if(s.status!=='alive'||!s.geometry.length)return;
+    const c=s.geometry[0];if(head&&c.some((v,j)=>Math.abs(v-head[j])>22))return;
+    const [x,y]=project(c);
+    ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.strokeStyle='#81c7a6';ctx.lineWidth=2;ctx.stroke();
+    labelAt('№'+(i+1)+'  '+c.join(', '),x+12,y-8);
+  });
+}
+function draw(){
+  if(!state)return;
+  const [w,h,d]=state.mapSize, focus=state.snakes.find(s=>s.id===el('camera').value);
+  const head=focus?.geometry?.[0], slice=el('mode').value==='layer';
+  el('layerControl').hidden=!slice;
+  el('z').max=d-1;
+  if(head && slice)el('z').value=head[2];
+  const z=Number(el('z').value);el('level').value=z;el('z').disabled=!slice||Boolean(head);
+  const volume=el('mode').value==='3d';
+  el('orbitHelp').textContent=volume?'Потяните поле для вращения. Колесо меняет масштаб.':'Колесо меняет масштаб. В режиме «Вся карта» перетаскивайте поле.';
+  canvas.style.touchAction='none';canvas.style.cursor='grab';
+  for(const button of el('team').children)button.setAttribute('aria-pressed',String(button.dataset.id===el('camera').value));
+  el('score').textContent='Ход '+state.turn+'   ·   '+state.mapSize.join(' × ');
+  if(volume){drawVolume(head);return}
+  const nx=(head?Math.min(31,w):w)/zoom, ny=(head?Math.min(31,h):h)/zoom;
+  const limit=(v,span,total)=>span>=total?(total-span)/2:Math.max(0,Math.min(total-span,v));
+  const left=limit((head?head[0]+.5:w/2+pan[0])-nx/2,nx,w);
+  const top=limit((head?head[1]+.5:h/2+pan[1])-ny/2,ny,h);
+  if(!head)pan=[left+(nx-w)/2,top+(ny-h)/2];
+  canvas.height=Math.round(canvas.width*ny/nx);
+  const scale=canvas.width/nx;
+  cellScale=scale;
+  function mark(c,color,kind){
+    if(!c || (slice && c[2]!==z) || c[0]<left || c[1]<top || c[0]>=left+nx || c[1]>=top+ny)return;
+    const x=(c[0]-left+.5)*scale,y=(c[1]-top+.5)*scale;
+    ctx.fillStyle=color;
+    if(kind==='food'||kind==='head'){
+      ctx.beginPath();ctx.arc(x,y,Math.max(2,scale*.46),0,2*Math.PI);ctx.fill();
+      if(kind==='head'){ctx.strokeStyle='#b3c9bf';ctx.lineWidth=1.5;ctx.stroke()}
+    }else{ctx.fillRect(x-scale*.45,y-scale*.45,scale*.9,scale*.9)}
+  }
+  state.fences.forEach(c=>mark(c,colors[0]));
+  state.food.forEach(f=>mark(f.c,colors[3+(f.type||0)],'food'));
+  for(const [list,color] of [[state.enemies,colors[2]],[state.snakes,colors[1]]]){
+    for(const s of list){if(s.status==='alive'){s.geometry.forEach(c=>mark(c,color));mark(s.geometry[0],color,'head')}}
+  }
+  const step=Math.max(1,Math.ceil(90/scale));
+  for(let x=Math.max(0,Math.ceil(left/step)*step);x<Math.min(w,left+nx);x+=step)
+    labelAt('X '+x,(x-left)*scale+2,15);
+  for(let y=Math.max(0,Math.ceil(top/step)*step);y<Math.min(h,top+ny);y+=step)
+    labelAt('Y '+y,3,Math.max(14,(y-top+.5)*scale));
+  state.snakes.forEach((s,i)=>{
+    const c=s.geometry?.[0];if(!c||s.status!=='alive'||(slice&&c[2]!==z))return;
+    labelAt('№'+(i+1)+'  '+c.join(', '),(c[0]-left+.5)*scale+5,(c[1]-top+.5)*scale-5);
+  });
+}
+async function update(){
+  try{
+    if(paused){setTimeout(update,550);return}
+    const r=await fetch('example_response.json',{cache:'no-store'});if(!r.ok)throw Error(r.status);
+    const next=await r.json();
+    if(paused){setTimeout(update,550);return}
+    const previous=state;state=next;const key=state.name+' / '+state.turn;
+    if(key!==signature){
+      signature=key;lastChange=Date.now();
+      const current=el('camera').value;
+      el('camera').replaceChildren(new Option('Вся карта',''));el('team').replaceChildren();
+      const alive=state.snakes.filter(s=>s.status==='alive'), rivals=state.enemies.filter(s=>s.status==='alive');
+      el('summary').replaceChildren();
+      const scoreChanged=previous && previous.name===state.name && state.turn>previous.turn;
+      const delta=scoreChanged?state.points-previous.points:0;
+      for(const [name,value] of [['Очки команды'+(delta?' · '+(delta>0?'+':'')+delta+' с прошлого снимка':''),state.points],
+        ['Змейки в игре',alive.length+' / '+state.snakes.length],['Соперники в обзоре',rivals.length],['Мандарины в обзоре',state.food.length]]){
+        const card=document.createElement('div'),title=document.createElement('small'),number=document.createElement('strong');
+        card.className='stat';title.textContent=name;number.textContent=value;card.append(title,number);el('summary').append(card);
+      }
+      el('rivals').textContent=rivals.length?rivals.map(s=>s.geometry.length).sort((a,b)=>b-a).join(' · '):'Никого в обзоре';
+      state.snakes.forEach((s,i)=>{
+        const name='Змейка '+(i+1),p=document.createElement('button');
+        el('camera').add(new Option(name,s.id));
+        p.dataset.id=s.id;p.onclick=()=>{el('camera').value=s.id;draw()};
+        const title=document.createElement('b'),coords=document.createElement('small'),stats=document.createElement('span');
+        title.textContent=name;
+        coords.textContent=s.status==='alive'?'XYZ   '+s.geometry[0].join('  /  '):'Возрождение через '+Math.ceil(s.reviveRemainMs/1000)+' с';
+        stats.textContent='Длина '+(s.geometry?.length||0)+'   ·   Потерь '+s.deathCount;
+        p.append(title,stats,coords);
+        el('team').append(p)
+      });
+      el('camera').value=previous?current:(alive[0]?.id||'');draw()
+    }
+    el('status').textContent=Date.now()-lastChange>4000?'Снимок без изменений. Для наблюдения запустите --watch или --play.':'Показан последний сохранённый снимок';
+  }catch(e){el('status').textContent='Не удалось прочитать example_response.json: '+e.message}
+  setTimeout(update,550)
+}
+for(const id of ['mode','camera','z'])el(id).addEventListener('input',draw);
+update();
+</script><script src="telemetry_view.js?v=4" defer></script></html>

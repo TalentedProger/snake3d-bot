@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.log
+example_response.json
+example_response.tmp
+telemetry.jsonl
+telemetry_recent.json
+deaths/
+replay/
+.pytest_cache/
