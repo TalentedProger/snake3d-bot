@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DatsEscape — карта арены</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, Segoe UI, system-ui, sans-serif; background: #080e19; color: #e9f2f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 12% 0%, #142d3b 0, transparent 35%), #080e19; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; border-bottom: 1px solid #26404b; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .logo { display: grid; place-items: center; width: 43px; height: 43px; background: #0e3441; border: 1px solid #2b7c8e; border-radius: 12px; color: #74e6d4; font-size: 24px; }
+    h1 { margin: 0; font-size: 19px; line-height: 1.15; letter-spacing: .01em; }
+    .subtitle { color: #91aab5; font-size: 12px; margin-top: 5px; }
+    .status { display: flex; align-items: center; gap: 8px; padding: 9px 13px; border: 1px solid #2a4852; background: #10232c; border-radius: 999px; font-size: 12px; color: #aad7d4; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #52d8ad; box-shadow: 0 0 12px #52d8ad; }
+    .status.stale .dot { background: #e8a455; box-shadow: none; }
+    .status.error .dot { background: #f37670; box-shadow: none; }
+    main { padding: 18px 22px 24px; max-width: 1800px; margin: auto; }
+    .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat { border: 1px solid #23414a; border-radius: 12px; background: #10212b; padding: 12px 14px; min-height: 68px; }
+    .stat label { display: block; color: #8ca7b2; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+    .stat strong { display: block; font-size: 20px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: stretch; }
+    .panel { border: 1px solid #23414a; border-radius: 15px; background: #0e1c27; overflow: hidden; }
+    .map-panel { min-height: 640px; display: flex; flex-direction: column; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 15px; border-bottom: 1px solid #233d46; }
+    .panel-head h2 { font-size: 13px; margin: 0; font-weight: 650; letter-spacing: .02em; }
+    .controls { display: flex; align-items: center; gap: 5px; }
+    button { border: 1px solid #33515b; color: #d7eced; background: #19313b; border-radius: 7px; padding: 6px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+    button:hover { background: #27505a; }
+    button:focus-visible { outline: 2px solid #6be4cc; outline-offset: 2px; }
+    #mapWrap { position: relative; flex: 1; min-height: 560px; overflow: hidden; }
+    #map { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+    #map.dragging { cursor: grabbing; }
+    .map-tip { position: absolute; left: 12px; bottom: 12px; background: #0a1720d9; border: 1px solid #2b4851; border-radius: 7px; padding: 7px 10px; font-size: 11px; color: #b6cbd0; pointer-events: none; }
+    .side { display: flex; flex-direction: column; gap: 14px; }
+    .section-body { padding: 13px 15px; }
+    .mouse-list { display: grid; gap: 8px; }
+    .enemy-list { max-height: 230px; overflow: auto; }
+    .mouse-card { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 9px; padding: 9px; border: 1px solid #25424c; border-radius: 9px; background: #142a34; }
+    .mouse-badge { width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; font-weight: 750; color: #05111c; font-size: 12px; }
+    .mouse-card b { font-size: 12px; }
+    .mouse-card small { display: block; color: #8fa9b3; font-size: 11px; margin-top: 3px; }
+    .mouse-card .right { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .mouse-card .right small { white-space: nowrap; }
+    .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 10px; color: #b2c8ce; font-size: 11px; }
+    .legend-item { display: flex; align-items: center; gap: 7px; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #ffffff3b; flex: none; }
+    .note { color: #91aab5; font-size: 11px; line-height: 1.55; margin: 10px 0 0; }
+    .move-list { font-size: 11px; color: #b4cbd0; max-height: 145px; overflow: auto; }
+    .move-list div { padding: 6px 0; border-bottom: 1px solid #213b43; }
+    .error-line { color: #f4a6a0; font-size: 11px; padding: 8px 13px; border-top: 1px solid #42353a; background: #281c25; display: none; }
+    .error-line.visible { display: block; }
+    @media (max-width: 1100px) { .stats { grid-template-columns: repeat(3, 1fr); } .layout { grid-template-columns: 1fr; } .side { display: grid; grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 650px) { header { padding: 14px; } main { padding: 12px; } .stats { grid-template-columns: repeat(2, 1fr); } .side { display: flex; } .map-panel { min-height: 510px; } #mapWrap { min-height: 430px; } .status { max-width: 145px; white-space: normal; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="logo">⌁</div><div><h1>DatsEscape <span style="color:#73dccc">/ карта</span></h1><div class="subtitle">Тестовый сервер · обзор отряда и история открытых клеток</div></div></div>
+    <div id="status" class="status stale"><span class="dot"></span><span id="statusText">Ожидание данных</span></div>
+  </header>
+  <main>
+    <div class="stats">
+      <div class="stat"><label>Раунд</label><strong id="round">—</strong></div>
+      <div class="stat"><label>Ход</label><strong id="turn">—</strong></div>
+      <div class="stat"><label>Открыто клеток</label><strong id="explored">—</strong></div>
+      <div class="stat"><label>Видно врагов</label><strong id="enemyCount">—</strong></div>
+      <div class="stat"><label>Монеты / сыр</label><strong id="loot">—</strong></div>
+      <div class="stat"><label>Ответ сервера</label><strong id="latency">—</strong></div>
+    </div>
+    <div class="layout">
+      <section class="panel map-panel">
+        <div class="panel-head"><h2>Лабиринт <span id="hover" style="font-weight:400;color:#8ca9b3;margin-left:10px"></span></h2><div class="controls"><button id="zoomOut" title="Уменьшить">−</button><button id="zoomIn" title="Увеличить">+</button><button id="fit">Вся область</button><button id="follow">К отряду</button></div></div>
+        <div id="mapWrap"><canvas id="map" aria-label="Карта известного участка лабиринта"></canvas><div class="map-tip">Колесо — масштаб · перетаскивание — обзор · светлые клетки видны сейчас</div></div>
+        <div id="error" class="error-line"></div>
+      </section>
+      <aside class="side">
+        <section class="panel"><div class="panel-head"><h2>Наш отряд</h2><span id="squadCount" class="subtitle"></span></div><div class="section-body"><div id="mice" class="mouse-list"></div></div></section>
+        <section class="panel"><div class="panel-head"><h2>Противники</h2><span id="enemySummary" class="subtitle"></span></div><div class="section-body"><div id="enemies" class="mouse-list enemy-list">Пока не видны.</div></div></section>
+        <section class="panel"><div class="panel-head"><h2>Условные обозначения</h2></div><div class="section-body"><div class="legend">
+          <div class="legend-item"><span class="swatch" style="background:#305e67"></span> Видно сейчас</div>
+          <div class="legend-item"><span class="swatch" style="background:#1b3a43"></span> Видели раньше</div>
+          <div class="legend-item"><span class="swatch" style="background:#61727b"></span> Стена</div>
+          <div class="legend-item"><span class="swatch" style="background:#f36e67"></span> Враг</div>
+          <div class="legend-item"><span class="swatch" style="background:#eebd5c"></span> Монеты</div>
+          <div class="legend-item"><span class="swatch" style="background:#d890e9"></span> Мешок / вещь</div>
+        </div><p class="note">Противники за пределами обзора отображаются только на последней известной клетке. Полной карты и позиций всех команд API не раскрывает.</p></div></section>
+        <section class="panel"><div class="panel-head"><h2>Последние действия</h2></div><div class="section-body"><div id="moves" class="move-list">Нет данных о завершённых ходах.</div><p class="note">Просмотр читает арену и не управляет мышами. Свои мыши начнут двигаться после запуска игрового бота.</p></div></section>
+      </aside>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
