@@ -16,7 +16,13 @@ python .\probe.py health
 python .\probe.py rounds
 ```
 
-Если вы работаете из `E:\it\snake3d`, сначала выполните `cd .\mouse`. Для короткого запуска можно открыть `run_probe.cmd`.
+Если ваш терминал находится в `E:\it\snake3d`, укажите путь к папке `mouse` прямо в команде:
+
+```powershell
+& '.\snake3d\.venv\Scripts\python.exe' '.\mouse\probe.py' arena --save --attempts 6
+```
+
+Можно также сначала выполнить `cd .\mouse` и пользоваться командами ниже без префикса папки. Для короткого запуска расписания откройте `mouse\run_probe.cmd`.
 
 `health` проверяет доступность `https://games-test.datsteam.dev/api/rounds` без токена. Ответ `400 token is required` означает, что сервер доступен и требует авторизацию. `rounds` попросит токен скрытым вводом и выведет расписание. Токен не сохраняется и не передаётся через аргументы командной строки.
 
