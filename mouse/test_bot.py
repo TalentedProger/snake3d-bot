@@ -61,13 +61,13 @@ class BotTests(unittest.TestCase):
         self.assertEqual([(0, 0), (0, 1)], destinations)
         self.assertEqual(2, len(set(destinations)))
 
-    def test_visible_coin_uses_one_legal_step(self):
+    def test_visible_coin_uses_legal_multistep_path(self):
         state = arena(1, [("mine", (0, 0))],
                       [(0, 0), (1, 0), (2, 0), (0, 1)],
                       walls=[(1, 1)], coins=[(2, 0, 2)])
         command, policy = bot.Explorer().choose(state)
-        self.assertEqual([[1, 0]], command["mice"][0]["path"])
-        self.assertEqual("coin", policy["mine"]["reason"])
+        self.assertEqual([[1, 0], [2, 0]], command["mice"][0]["path"])
+        self.assertEqual("coin_cluster", policy["mine"]["reason"])
         self.assertEqual([2, 0], policy["mine"]["target"])
 
     def test_wall_result_blocks_repeated_probe(self):
@@ -93,6 +93,21 @@ class BotTests(unittest.TestCase):
             with gzip.open(archive, "rt", encoding="utf-8") as source:
                 row = json.loads(source.readline())
             self.assertEqual("[redacted]", row["arena"]["note"])
+
+    def test_map_memory_restores_from_previous_replay(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(bot, "HERE", Path(folder)):
+            data = Path(folder) / "data"
+            data.mkdir()
+            archived = arena(7, [("mine", (3, 4))], [(3, 4), (4, 4)],
+                             walls=[(5, 4)], coins=[(4, 4, 2)])
+            with gzip.open(data / "run-old.jsonl.gz", "wt", encoding="utf-8") as target:
+                target.write(json.dumps({"arena": archived, "command": {"mice": []},
+                                         "response": {"status": 200}}) + "\n")
+            explorer = bot.Explorer()
+            self.assertEqual(1, bot.warm_explorer_from_replay(explorer))
+        self.assertIn((4, 4), explorer.floors)
+        self.assertIn((5, 4), explorer.walls)
+        self.assertEqual((2, 7), explorer.smart.remembered_coins[(4, 4)])
 
     def test_api_move_uses_round_and_turn_payload(self):
         class FakeResponse:

@@ -15,6 +15,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from api_client import GameClient
+from smart_mouse import SmartMouse
 
 
 HERE = Path(__file__).resolve().parent
@@ -53,6 +54,7 @@ class Explorer:
         self.last_actions = {}
         self.last_positions = {}
         self.last_command_turn = None
+        self.smart = SmartMouse()
 
     def observe(self, arena):
         round_id = arena["roundId"]
@@ -136,6 +138,20 @@ class Explorer:
         assigned_goals = set()
         actions = []
         policy = {}
+        hero = self.smart.select(arena)
+        if hero:
+            start = point(hero["position"])
+            occupied.discard(start)
+            action, decision = self.smart.choose(arena, hero, self, occupied)
+            if action:
+                actions.append(action)
+            policy[hero["id"]] = {"role": "smart_collector", **decision}
+            path = action.get("path") if action else None
+            endpoint = (point(path[-2]) if len(path) >= 2 else start) if action and action.get("target") else (
+                point(path[-1]) if path else start)
+            occupied.add(endpoint or start)
+            assigned_goals.add(endpoint or start)
+            mice = [mouse for mouse in mice if mouse["id"] != hero["id"]]
         for mouse in mice:
             mouse_id = mouse["id"]
             start = point(mouse["position"])
@@ -242,6 +258,12 @@ class Recorder:
                    "positions": {str(mouse.get("id", ""))[:8]: mouse.get("position") for mouse in arena.get("mice") or []},
                    "moves": arena.get("moves") or [],
                    "postStatus": response.get("status"), "timingsMs": timings}
+        leader = next((mouse for mouse in arena.get("mice") or []
+                       if policy.get(mouse.get("id"), {}).get("role") == "smart_collector"), None)
+        if leader:
+            summary["leader"] = {"id": leader["id"], "hp": leader.get("hp"),
+                                 "coins": (leader.get("pocket") or {}).get("coins", 0),
+                                 "decision": policy[leader["id"]].get("reason")}
         self.summary.write(json.dumps(summary, ensure_ascii=False, separators=(",", ":")).replace(self.token, "[redacted]") + "\n")
         self.summary.flush()
 
@@ -250,12 +272,42 @@ class Recorder:
         self.summary.close()
 
 
-def save_live_arena(arena, token):
+def save_live_arena(arena, token, hero_id=None):
     target = HERE / "arena_live.json"
     temporary = HERE / "arena_live.json.tmp"
-    serialized = json.dumps(arena, ensure_ascii=False, separators=(",", ":")).replace(token, "[redacted]")
+    snapshot = {**arena, "heroId": hero_id}
+    serialized = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).replace(token, "[redacted]")
     temporary.write_text(serialized, encoding="utf-8")
     os.replace(temporary, target)
+
+
+def warm_explorer_from_replay(explorer):
+    """Restore current-round map memory after a bot restart, without network calls."""
+    archives = sorted((HERE / "data").glob("run-*.jsonl.gz")) if (HERE / "data").exists() else []
+    if not archives:
+        return 0
+    count = 0
+    try:
+        with gzip.open(archives[-1], "rt", encoding="utf-8") as source:
+            for line in source:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                arena = row.get("arena")
+                if not isinstance(arena, dict) or "roundId" not in arena:
+                    continue
+                explorer.observe(arena)
+                explorer.smart.select(arena)
+                explorer.smart._remember_coins(arena)
+                command = row.get("command") or {}
+                if (row.get("response") or {}).get("status") == 200 and command.get("mice"):
+                    explorer.command_sent(arena, command)
+                count += 1
+    except (OSError, EOFError):
+        # A still-open gzip archive can end between compressed blocks.
+        pass
+    return count
 
 
 def main(argv=None):
@@ -276,6 +328,9 @@ def main(argv=None):
     token = getpass.getpass("DatsEscape token (hidden): ").strip()
     if not token:
         parser.error("token is required")
+    restored = warm_explorer_from_replay(explorer)
+    if restored:
+        print(f"Restored {restored} recorded turns of map memory.", flush=True)
     client = GameClient(token)
     recorder = Recorder(token)
     print("Replay:", recorder.path, flush=True)
@@ -322,10 +377,10 @@ def main(argv=None):
             if key == last_sent:
                 time.sleep(max(.1, min(1.2, float(arena.get("nextTurnIn") or .4) + .05)))
                 continue
-            save_live_arena(arena, token)
             plan_started = time.monotonic()
             command, policy = explorer.choose(arena)
             plan_ms = (time.monotonic() - plan_started) * 1000
+            save_live_arena(arena, token, explorer.smart.hero_id)
             response = {"status": None, "body": None}
             post_ms = None
             remaining = arena.get("nextTurnIn")
@@ -355,8 +410,14 @@ def main(argv=None):
                              "post": round(post_ms, 1) if post_ms is not None else None,
                              "remainingAtObservation": remaining})
             observed_turns += 1
+            leader = next((mouse for mouse in arena.get("mice") or []
+                           if mouse.get("id") == explorer.smart.hero_id), None)
+            leader_text = (f" | leader {leader['id'][:8]} HP {leader.get('hp')} "
+                           f"coins {(leader.get('pocket') or {}).get('coins', 0)} "
+                           f"{policy[leader['id']].get('reason')}" if leader else "")
             print(f"Turn {key[1]} | mice {len(arena.get('mice') or [])} | commands {len(command['mice'])} | "
-                  f"POST {response['status']} | GET {get_ms:.0f} ms | plan {plan_ms:.1f} ms", flush=True)
+                  f"POST {response['status']} | GET {get_ms:.0f} ms | plan {plan_ms:.1f} ms"
+                  f"{leader_text}", flush=True)
             if isinstance(response["status"], int) and response["status"] != 200:
                 print("Move error:", error_text(response["body"], token), flush=True)
             if args.max_turns and observed_turns >= args.max_turns:

@@ -202,12 +202,13 @@ function mouseCard(mouse, index) {
   const card = document.createElement("button"); card.type = "button";
   card.className = "mouse-card";
   card.classList.toggle("selected", mouse.id === selectedMouseId);
+  card.classList.toggle("hero", mouse.id === state?.heroId);
   card.title = "Показать мышь на карте";
   card.addEventListener("click", () => focusMouse(mouse.id));
   const badge = document.createElement("div"); badge.className = "mouse-badge";
   badge.style.background = colors[index % colors.length]; badge.textContent = String(index + 1);
   const center = document.createElement("div");
-  const name = document.createElement("b"); name.textContent = `Мышь ${index + 1} · ${String(mouse.id || "?").slice(0, 8)}`;
+  const name = document.createElement("b"); name.textContent = `${mouse.id === state?.heroId ? "★ Ведущая " : ""}Мышь ${index + 1} · ${String(mouse.id || "?").slice(0, 8)}`;
   const position = document.createElement("small"); position.textContent = `${(mouse.position || []).join(", ")} · ${mouse.facing || "?"}`;
   center.append(name, position);
   const right = document.createElement("div"); right.className = "right";

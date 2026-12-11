@@ -110,6 +110,13 @@ class DashboardTests(unittest.TestCase):
         store.apply(arena("round-2", 0))
         self.assertIsNone(store.view()["score"]["server"])
 
+    def test_leader_id_is_forwarded_to_map(self):
+        store = ArenaStore()
+        frame = arena("round-1", 1)
+        frame["heroId"] = "mine"
+        store.apply(frame)
+        self.assertEqual("mine", store.view()["heroId"])
+
     def test_local_api_serves_state_without_exposing_files(self):
         store = ArenaStore()
         store.apply(arena("round-1", 1), source="snapshot")
