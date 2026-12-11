@@ -15,12 +15,13 @@ BASE_URL = "https://games-test.datsteam.dev"
 ENDPOINTS = {"health": "rounds", "rounds": "rounds", "arena": "arena", "logs": "logs"}
 
 
-def get_json(endpoint: str, token: str | None, timeout: float = 6.0):
+def get_json(endpoint: str, token: str | None, timeout: float = 10.0,
+             attempts: int = 4):
     headers = {"Accept": "application/json", "User-Agent": "datsescape-probe/1.0"}
     if token:
         headers["X-Auth-Token"] = token
     request = Request(f"{BASE_URL}/api/{endpoint}", headers=headers)
-    for attempt in range(2):
+    for attempt in range(1, attempts + 1):
         try:
             with urlopen(request, timeout=timeout) as response:
                 return response.status, json.load(response)
@@ -37,10 +38,13 @@ def get_json(endpoint: str, token: str | None, timeout: float = 6.0):
             if isinstance(body, dict):
                 body.setdefault("contentType", error.headers.get("Content-Type", "unknown"))
             return error.code, body
-        except (URLError, TimeoutError, OSError):
-            if attempt:
+        except (URLError, TimeoutError, OSError) as error:
+            if attempt == attempts:
                 raise
-            time.sleep(0.25)
+            delay = min(2.0, 0.5 * attempt)
+            print(f"Network error: {error}. Retrying {attempt + 1}/{attempts} "
+                  f"in {delay:g}s...", file=sys.stderr)
+            time.sleep(delay)
     raise RuntimeError("No response from test server")
 
 
@@ -80,17 +84,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=ENDPOINTS)
     parser.add_argument("--json", action="store_true", help="print the complete API response")
-    parser.add_argument("--timeout", type=float, default=6.0)
+    parser.add_argument("--timeout", type=float, default=10.0,
+                        help="timeout for one connection attempt in seconds (default: 10)")
+    parser.add_argument("--attempts", type=int, default=4,
+                        help="maximum attempts for transport errors (default: 4)")
     args = parser.parse_args(argv)
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
+    if args.attempts < 1:
+        parser.error("--attempts must be at least 1")
 
     token = None if args.command == "health" else getpass.getpass("DatsEscape token (hidden): ").strip()
     if args.command != "health" and not token:
         print("Token is required.", file=sys.stderr)
         return 2
     try:
-        status, payload = get_json(ENDPOINTS[args.command], token, args.timeout)
+        status, payload = get_json(ENDPOINTS[args.command], token,
+                                   args.timeout, args.attempts)
     except (URLError, TimeoutError, OSError) as error:
         print("Connection failed:", error, file=sys.stderr)
         return 1
