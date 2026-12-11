@@ -222,9 +222,11 @@ class SmartMouse:
             action["boost"] = True
         return action
 
-    def choose(self, arena, mouse, explorer, occupied):
+    def choose(self, arena, mouse, explorer, occupied, deadline_at=None):
         started = time.monotonic()
         budget = min(0.06, max(0.012, float(arena.get("nextTurnIn") or .3) * .14))
+        if deadline_at is not None:
+            budget = min(budget, max(.002, deadline_at - started))
         deadline = started + budget
         self._remember_coins(arena)
         start = point(mouse["position"])

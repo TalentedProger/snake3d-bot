@@ -130,7 +130,7 @@ class Explorer:
                 queue.append(candidate)
         return routes
 
-    def choose(self, arena):
+    def choose(self, arena, deadline_at=None):
         self.observe(arena)
         mice = [mouse for mouse in arena.get("mice") or [] if point(mouse.get("position"))]
         occupied = {point(mouse["position"]) for mouse in mice}
@@ -142,7 +142,7 @@ class Explorer:
         if hero:
             start = point(hero["position"])
             occupied.discard(start)
-            action, decision = self.smart.choose(arena, hero, self, occupied)
+            action, decision = self.smart.choose(arena, hero, self, occupied, deadline_at)
             if action:
                 actions.append(action)
             policy[hero["id"]] = {"role": "smart_collector", **decision}
@@ -153,6 +153,8 @@ class Explorer:
             assigned_goals.add(endpoint or start)
             mice = [mouse for mouse in mice if mouse["id"] != hero["id"]]
         for mouse in mice:
+            if deadline_at is not None and time.monotonic() >= deadline_at:
+                break  # Sending the leader's legal action is better than missing the tick.
             mouse_id = mouse["id"]
             start = point(mouse["position"])
             occupied.discard(start)
@@ -378,12 +380,14 @@ def main(argv=None):
                 time.sleep(max(.1, min(1.2, float(arena.get("nextTurnIn") or .4) + .05)))
                 continue
             plan_started = time.monotonic()
-            command, policy = explorer.choose(arena)
+            remaining = arena.get("nextTurnIn")
+            deadline_at = (observed_at + float(remaining) - .18
+                           if remaining is not None else None)
+            command, policy = explorer.choose(arena, deadline_at)
             plan_ms = (time.monotonic() - plan_started) * 1000
             save_live_arena(arena, token, explorer.smart.hero_id)
             response = {"status": None, "body": None}
             post_ms = None
-            remaining = arena.get("nextTurnIn")
             deadline_left = (float(remaining) - (time.monotonic() - observed_at)
                              if remaining is not None else None)
             if not arena.get("mice"):
