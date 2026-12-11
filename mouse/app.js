@@ -316,10 +316,10 @@ async function refresh() {
 node("fit").addEventListener("click", fit);
 node("follow").addEventListener("click", followSquad);
 node("zoomIn").addEventListener("click", () => { view.scale = Math.min(120, view.scale * 1.25); invalidate(); });
-node("zoomOut").addEventListener("click", () => { view.scale = Math.max(5, view.scale / 1.25); invalidate(); });
+node("zoomOut").addEventListener("click", () => { view.scale = Math.max(0.5, view.scale / 1.25); invalidate(); });
 canvas.addEventListener("wheel", event => {
   event.preventDefault();
-  view.scale = Math.max(5, Math.min(120, view.scale * (event.deltaY < 0 ? 1.13 : 1 / 1.13)));
+  view.scale = Math.max(0.5, Math.min(120, view.scale * (event.deltaY < 0 ? 1.13 : 1 / 1.13)));
   invalidate();
 }, { passive: false });
 canvas.addEventListener("pointerdown", event => {
