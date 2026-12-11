@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import http.client
 import json
 import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from api_client import GameClient
+
 HERE = Path(__file__).resolve().parent
-API_HOST = "games-test.datsteam.dev"
 COLLECTIONS = ("coins", "cheese", "bags", "armors", "belts", "boots", "caps", "traps", "trapEvents")
 
 
@@ -113,43 +114,12 @@ class ArenaStore:
             }
 
 
-class ArenaClient:
-    """Keep one TLS connection open across arena polls."""
-
-    def __init__(self, token: str, timeout: float = 3.0):
-        self.token = token
-        self.timeout = timeout
-        self.connection = http.client.HTTPSConnection(API_HOST, timeout=timeout)
-
-    def get(self):
-        try:
-            self.connection.request("GET", "/api/arena", headers={
-                "Accept": "application/json",
-                "X-Auth-Token": self.token,
-                "User-Agent": "datsescape-map/1.0",
-            })
-            response = self.connection.getresponse()
-            raw = response.read()
-            try:
-                payload = json.loads(raw)
-            except ValueError:
-                payload = {"rawResponse": raw.decode("utf-8", errors="replace")[:300]}
-            return response.status, payload
-        except (OSError, http.client.HTTPException):
-            self.connection.close()
-            self.connection = http.client.HTTPSConnection(API_HOST, timeout=self.timeout)
-            raise
-
-    def close(self):
-        self.connection.close()
-
-
 def poll_arena(store: ArenaStore, token: str, stopped: threading.Event):
-    client = ArenaClient(token)
+    client = GameClient(token)
     while not stopped.is_set():
         started = time.monotonic()
         try:
-            status, payload = client.get()
+            status, payload = client.arena()
             elapsed_ms = (time.monotonic() - started) * 1000
             if status == 200:
                 store.apply(payload, elapsed_ms)
@@ -159,10 +129,27 @@ def poll_arena(store: ArenaStore, token: str, stopped: threading.Event):
                 else:
                     detail = payload
                 store.set_error(f"Game API HTTP {status}: {str(detail).replace(token, '[redacted]')[:220]}")
-        except (OSError, http.client.HTTPException, ValueError) as error:
+        except (OSError, ValueError) as error:
             store.set_error(f"Connection: {str(error).replace(token, '[redacted]')}")
         stopped.wait(max(0.7, 1.2 - (time.monotonic() - started)))
     client.close()
+
+
+def watch_bot_file(store: ArenaStore, stopped: threading.Event):
+    path = HERE / "arena_live.json"
+    last_mtime = None
+    while not stopped.is_set():
+        try:
+            if path.exists():
+                mtime = path.stat().st_mtime_ns
+                if mtime != last_mtime:
+                    arena = json.loads(path.read_text(encoding="utf-8-sig"))
+                    age = time.time() - path.stat().st_mtime
+                    store.apply(arena, source="bot" if age < 5 else "snapshot")
+                    last_mtime = mtime
+        except (OSError, ValueError) as error:
+            store.set_error(f"Cannot load bot snapshot: {error}")
+        stopped.wait(0.5)
 
 
 def handler_for(store: ArenaStore):
@@ -219,6 +206,8 @@ def main(argv: list[str] | None = None):
     stopped = threading.Event()
     if token:
         threading.Thread(target=poll_arena, args=(store, token, stopped), daemon=True).start()
+    else:
+        threading.Thread(target=watch_bot_file, args=(store, stopped), daemon=True).start()
     print(f"Map: http://127.0.0.1:{args.port}/", flush=True)
     print("Read-only viewer; press Ctrl+C to stop.", flush=True)
     try:

@@ -1,2 +1,5 @@
 arena_snapshot.json
 arena_snapshot.json.tmp
+arena_live.json
+arena_live.json.tmp
+data/

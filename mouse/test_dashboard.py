@@ -1,13 +1,17 @@
 """Map memory and local API checks for the DatsEscape viewer."""
 
 import json
+import tempfile
 import threading
+import time
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 from urllib.request import urlopen
 
-from dashboard import ArenaClient, ArenaStore, handler_for
+from api_client import GameClient
+from dashboard import ArenaStore, handler_for, watch_bot_file
 
 
 def arena(round_id, turn, own=(10, 10), enemy=None):
@@ -21,6 +25,31 @@ def arena(round_id, turn, own=(10, 10), enemy=None):
 
 
 class DashboardTests(unittest.TestCase):
+    def test_bot_file_updates_map_without_api_requests(self):
+        with tempfile.TemporaryDirectory() as folder, patch("dashboard.HERE", Path(folder)):
+            path = Path(folder) / "arena_live.json"
+            path.write_text(json.dumps(arena("round-1", 1)), encoding="utf-8")
+            store = ArenaStore()
+            stopped = threading.Event()
+            thread = threading.Thread(target=watch_bot_file, args=(store, stopped), daemon=True)
+            thread.start()
+            try:
+                for _ in range(20):
+                    if store.view()["turnNo"] == 1:
+                        break
+                    time.sleep(.05)
+                self.assertEqual(1, store.view()["turnNo"])
+                path.write_text(json.dumps(arena("round-1", 2, own=(11, 10))), encoding="utf-8")
+                for _ in range(20):
+                    if store.view()["turnNo"] == 2:
+                        break
+                    time.sleep(.05)
+                self.assertEqual(2, store.view()["turnNo"])
+                self.assertEqual("bot", store.view()["source"])
+            finally:
+                stopped.set()
+                thread.join(timeout=2)
+
     def test_upstream_connection_is_reused(self):
         class FakeResponse:
             status = 200
@@ -32,7 +61,7 @@ class DashboardTests(unittest.TestCase):
             def __init__(self):
                 self.requests = []
 
-            def request(self, method, path, headers):
+            def request(self, method, path, body=None, headers=None):
                 self.requests.append((method, path, headers))
 
             def getresponse(self):
@@ -42,10 +71,10 @@ class DashboardTests(unittest.TestCase):
                 pass
 
         connection = FakeConnection()
-        with patch("dashboard.http.client.HTTPSConnection", return_value=connection) as factory:
-            client = ArenaClient("private-test-token")
-            self.assertEqual(200, client.get()[0])
-            self.assertEqual(200, client.get()[0])
+        with patch("api_client.http.client.HTTPSConnection", return_value=connection) as factory:
+            client = GameClient("private-test-token")
+            self.assertEqual(200, client.arena()[0])
+            self.assertEqual(200, client.arena()[0])
             client.close()
         factory.assert_called_once()
         self.assertEqual(2, len(connection.requests))
