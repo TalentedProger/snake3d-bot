@@ -1,7 +1,10 @@
 """Transport behavior for the read-only test API client."""
 
 import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
@@ -32,6 +35,15 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(403, status)
         self.assertEqual(15, body["errCode"])
         open_mock.assert_called_once()
+
+    def test_saved_arena_redacts_token(self):
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.object(probe, "__file__", str(Path(folder) / "probe.py")):
+            path = probe.save_arena({"echo": "private-test-token", "turnNo": 12},
+                                    "private-test-token")
+            raw = path.read_text(encoding="utf-8")
+            self.assertNotIn("private-test-token", raw)
+            self.assertEqual("[redacted]", json.loads(raw)["echo"])
 
 
 if __name__ == "__main__":

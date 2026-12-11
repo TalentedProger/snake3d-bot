@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import os
 import sys
 import time
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -80,10 +82,22 @@ def summarize_arena(payload: dict):
             print(field + " entry format:", len(entries[0]), "numbers")
 
 
+def save_arena(payload: dict, token: str) -> Path:
+    target = Path(__file__).with_name("arena_snapshot.json")
+    serialized = json.dumps(payload, ensure_ascii=False, indent=2)
+    serialized = serialized.replace(token, "[redacted]")
+    temporary = target.with_suffix(".json.tmp")
+    temporary.write_text(serialized + "\n", encoding="utf-8")
+    os.replace(temporary, target)
+    return target
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=ENDPOINTS)
     parser.add_argument("--json", action="store_true", help="print the complete API response")
+    parser.add_argument("--save", action="store_true",
+                        help="save an authenticated arena response locally, without the token")
     parser.add_argument("--timeout", type=float, default=10.0,
                         help="timeout for one connection attempt in seconds (default: 10)")
     parser.add_argument("--attempts", type=int, default=4,
@@ -93,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--timeout must be positive")
     if args.attempts < 1:
         parser.error("--attempts must be at least 1")
+    if args.save and args.command != "arena":
+        parser.error("--save is only available for arena")
 
     token = None if args.command == "health" else getpass.getpass("DatsEscape token (hidden): ").strip()
     if args.command != "health" and not token:
@@ -119,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("Response:", str(payload)[:500], file=sys.stderr)
         return 1
+    if args.save:
+        print("Arena snapshot saved to:", save_arena(payload, token))
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     elif args.command == "rounds":
