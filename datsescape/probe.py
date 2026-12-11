@@ -1,0 +1,116 @@
+"""Read-only connection check for the DatsEscape test API."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import json
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+
+BASE_URL = "https://games-test.datsteam.dev"
+ENDPOINTS = {"health": "rounds", "rounds": "rounds", "arena": "arena", "logs": "logs"}
+
+
+def get_json(endpoint: str, token: str | None, timeout: float = 6.0):
+    headers = {"Accept": "application/json", "User-Agent": "datsescape-probe/1.0"}
+    if token:
+        headers["X-Auth-Token"] = token
+    request = Request(f"{BASE_URL}/api/{endpoint}", headers=headers)
+    for attempt in range(2):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return response.status, json.load(response)
+        except HTTPError as error:
+            try:
+                body = json.load(error)
+            except (ValueError, UnicodeError):
+                body = {"error": f"HTTP {error.code}"}
+            return error.code, body
+        except (URLError, TimeoutError, OSError):
+            if attempt:
+                raise
+            time.sleep(0.25)
+    raise RuntimeError("No response from test server")
+
+
+def summarize_rounds(payload: dict):
+    print("Server time (UTC):", payload.get("now", "unknown"))
+    print("Event:", payload.get("eventId", "unknown"))
+    rounds = payload.get("rounds") or []
+    print("Rounds:", len(rounds))
+    for round_info in rounds:
+        print("-", round_info.get("name"), round_info.get("status"),
+              round_info.get("startAt"), "to", round_info.get("endAt"))
+
+
+def summarize_arena(payload: dict):
+    print("Round:", payload.get("roundId", "unknown"),
+          "turn:", payload.get("turnNo", "unknown"),
+          "next turn in:", payload.get("nextTurnIn", "unknown"), "s")
+    for field in ("mice", "enemy", "cells", "walls", "coins", "cheese",
+                  "bags", "armors", "belts", "boots", "caps", "traps", "trapEvents"):
+        print(field + ":", len(payload.get(field) or []))
+    for mouse in payload.get("mice") or []:
+        print("mouse", str(mouse.get("id", "?"))[:8],
+              "at", mouse.get("position"), "HP", mouse.get("hp"),
+              "coins", (mouse.get("pocket") or {}).get("coins"),
+              "cheese", (mouse.get("pocket") or {}).get("cheese"))
+    for move in payload.get("moves") or []:
+        print("last move", str(move.get("mouseId", "?"))[:8],
+              move.get("action"), move.get("steps"), "/",
+              move.get("requested"), move.get("reason", ""))
+    for field in ("coins", "cheese"):
+        entries = payload.get(field) or []
+        if entries:
+            print(field + " entry format:", len(entries[0]), "numbers")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=ENDPOINTS)
+    parser.add_argument("--json", action="store_true", help="print the complete API response")
+    parser.add_argument("--timeout", type=float, default=6.0)
+    args = parser.parse_args(argv)
+    if args.timeout <= 0:
+        parser.error("--timeout must be positive")
+
+    token = None if args.command == "health" else getpass.getpass("DatsEscape token (hidden): ").strip()
+    if args.command != "health" and not token:
+        print("Token is required.", file=sys.stderr)
+        return 2
+    try:
+        status, payload = get_json(ENDPOINTS[args.command], token, args.timeout)
+    except (URLError, TimeoutError, OSError) as error:
+        print("Connection failed:", error, file=sys.stderr)
+        return 1
+    if args.command == "health":
+        if status == 400 and isinstance(payload, dict) and payload.get("error") == "token is required":
+            print("Test API is reachable; authentication is required (HTTP 400, errCode 1).")
+            return 0
+        print("Test API responded with HTTP", status)
+        return 0 if status == 200 else 1
+    if status != 200:
+        print("Test API returned HTTP", status, file=sys.stderr)
+        if isinstance(payload, dict):
+            print("Error:", payload.get("error", payload.get("errors", "unknown")), file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif args.command == "rounds":
+        summarize_rounds(payload)
+    elif args.command == "arena":
+        summarize_arena(payload)
+    else:
+        logs = payload if isinstance(payload, list) else []
+        print("Log events:", len(logs))
+        for event in logs[-10:]:
+            print(event.get("time", ""), event.get("message", ""))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
