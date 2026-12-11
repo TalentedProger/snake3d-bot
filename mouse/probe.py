@@ -25,10 +25,17 @@ def get_json(endpoint: str, token: str | None, timeout: float = 6.0):
             with urlopen(request, timeout=timeout) as response:
                 return response.status, json.load(response)
         except HTTPError as error:
+            raw = error.read(2048)
             try:
-                body = json.load(error)
+                body = json.loads(raw)
             except (ValueError, UnicodeError):
-                body = {"error": f"HTTP {error.code}"}
+                detail = raw.decode("utf-8", errors="replace")[:500]
+                if token:
+                    detail = detail.replace(token, "[redacted]")
+                detail = "".join(char for char in detail if char.isprintable() or char in "\r\n\t")
+                body = {"rawResponse": detail or "(empty response body)"}
+            if isinstance(body, dict):
+                body.setdefault("contentType", error.headers.get("Content-Type", "unknown"))
             return error.code, body
         except (URLError, TimeoutError, OSError):
             if attempt:
@@ -96,7 +103,11 @@ def main(argv: list[str] | None = None) -> int:
     if status != 200:
         print("Test API returned HTTP", status, file=sys.stderr)
         if isinstance(payload, dict):
-            print("Error:", payload.get("error", payload.get("errors", "unknown")), file=sys.stderr)
+            for key in ("code", "errCode", "error", "errors", "message", "rawResponse", "contentType"):
+                if key in payload:
+                    print(key + ":", payload[key], file=sys.stderr)
+        else:
+            print("Response:", str(payload)[:500], file=sys.stderr)
         return 1
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
